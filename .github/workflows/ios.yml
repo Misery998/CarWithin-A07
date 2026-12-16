@@ -1,0 +1,58 @@
+name: A07 iOS build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a07-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      # 与官方 CarWithin 分开安装；如改名请同步修改此处的反向域名。
+      TDS_BUNDLE_IDENTIFIER: org.gongyuanqiang.QiYuanLink
+      TDS_WIFI_ENTITLEMENTS: App/CarWithinA07.entitlements
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$latest/Contents/Developer" >> "$GITHUB_ENV"
+          xcodebuild -version
+      - name: Build native CarLink output
+        run: |
+          rustup target add aarch64-apple-ios
+          bash Tools/build_carlink_direct.sh
+      - name: Generate Xcode project
+        run: python3 Tools/generate_project.py
+      - name: Compile unsigned iPhone app
+        run: >-
+          xcodebuild -project TDSCarKit.xcodeproj -scheme TDSCarKit
+          -configuration Release -sdk iphoneos -destination 'generic/platform=iOS'
+          -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO
+      - name: Package IPA
+        run: |
+          mkdir -p build/package/Payload
+          cp -R build/ios/Build/Products/Release-iphoneos/TDSCarKit.app build/package/Payload/
+          cd build/package
+          zip -qr ../QiYuanLink-unsigned.ipa Payload
+          cd ..
+          shasum -a 256 QiYuanLink-unsigned.ipa > SHA256SUMS
+      - name: Upload unsigned test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: QiYuanLink-iOS-unsigned
+          path: |
+            build/QiYuanLink-unsigned.ipa
+            build/SHA256SUMS
+          retention-days: 7
