@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     env:
       # 与官方 CarWithin 分开安装；如改名请同步修改此处的反向域名。
