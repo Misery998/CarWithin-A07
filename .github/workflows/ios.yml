@@ -9,8 +9,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: a07-ios-${{ github.ref }}
-  cancel-in-progress: true
+  # 每个 run 独立分组：GitHub macOS 运行器容量紧张时允许并行排队多个 run 抢机器，
+  # 任意一个成功即可，其余由本地脚本自动取消。
+  group: a07-ios-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   build:
